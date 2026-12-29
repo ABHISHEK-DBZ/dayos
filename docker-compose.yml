@@ -1,0 +1,76 @@
+version: '3.8'
+
+services:
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: dayos_backend
+    restart: always
+    ports:
+      - "8000:8000"
+    environment:
+      - DATABASE_URL=postgresql+asyncpg://dayos:dayos_secure_password@postgres:5432/dayos
+      - REDIS_URL=redis://redis:6379/0
+      - SECRET_KEY=dayos_super_secret_jwt_key_change_in_production_32chars!
+      - ENVIRONMENT=production
+      - DEBUG=False
+      - OPENWA_GATEWAY_URL=http://openwa:2785
+    depends_on:
+      - postgres
+      - redis
+      - openwa
+    volumes:
+      - ./backend:/app
+
+  openwa:
+    image: ghcr.io/rmyndharis/openwa:latest
+    container_name: dayos_openwa
+    restart: unless-stopped
+    ports:
+      - "2785:2785"
+    environment:
+      - PORT=2785
+    volumes:
+      - openwa_data:/app/data
+
+  web:
+    build:
+      context: ./apps/web
+      dockerfile: Dockerfile
+    container_name: dayos_web
+    restart: always
+    ports:
+      - "3000:3000"
+    environment:
+      - NEXT_PUBLIC_API_URL=http://localhost:8000
+    depends_on:
+      - backend
+
+  postgres:
+    image: postgres:16-alpine
+    container_name: dayos_postgres
+    restart: always
+    environment:
+      POSTGRES_USER: dayos
+      POSTGRES_PASSWORD: dayos_secure_password
+      POSTGRES_DB: dayos
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+  redis:
+    image: redis:7-alpine
+    container_name: dayos_redis
+    restart: always
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+
+volumes:
+  postgres_data:
+  redis_data:
+  openwa_data:
+
